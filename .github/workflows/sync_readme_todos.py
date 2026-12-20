@@ -10,8 +10,8 @@ ENTRY_RE = re.compile(
 )
 
 
-def run_git(*args):
-    return subprocess.check_output(["git", *args], text=True)
+def run_git(*args, check=True):
+    return subprocess.check_output(["git", *args], text=True, stderr=subprocess.STDOUT)
 
 
 def parse_todos(text):
@@ -106,7 +106,7 @@ def main():
         path for path in run_git(
             "diff", "--name-only", "--diff-filter=AM",
             "origin/main", "HEAD", "--", "*.py"
-        ).splitlines() if path
+        ).splitlines() if path and not path.startswith(".github/")
     ]
     print("Changed Python files:", changed_files)
 
@@ -116,7 +116,10 @@ def main():
     warnings = []
 
     for path in changed_files:
-        old_text = run_git("show", f"origin/main:{path}")
+        try:
+            old_text = run_git("show", f"origin/main:{path}")
+        except subprocess.CalledProcessError:
+            old_text = ""
         new_text = Path(path).read_text()
         old_items = parse_todos(old_text)
         new_items = parse_todos(new_text)
